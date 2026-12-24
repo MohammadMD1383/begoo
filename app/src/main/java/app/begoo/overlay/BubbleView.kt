@@ -8,6 +8,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -19,9 +20,9 @@ import androidx.core.graphics.withScale
 import app.begoo.R
 import kotlin.math.abs
 
-/** The floating icon: tap to dictate, hold to talk, drag to move. */
+/** The floating icon: tap to dictate and tap again to finish, hold to talk, drag to move. */
 @SuppressLint("ViewConstructor")
-class BubbleView(context: Context, private val listener: Listener) : View(context) {
+class BubbleView(context: Context, internal val listener: Listener) : View(context) {
     interface Listener {
         fun onTap()
         fun onHoldStart()
@@ -40,12 +41,25 @@ class BubbleView(context: Context, private val listener: Listener) : View(contex
 
     var haptics = true
 
-    /** Listening because it is being held: coral, with a ring that follows the voice. */
+    /** Dictating: coral, with a ring that follows the voice. */
     var active = false
         set(value) {
             if (field == value) return
             field = value
+            if (!value) {
+                level = 0f
+                shownLevel = 0f
+            }
+            contentDescription = context.getString(if (value) R.string.finish else R.string.bubble_description)
             shaders()
+            invalidate()
+        }
+
+    /** The engine is loading or completing the text: an arc runs around the disc. */
+    var busy = false
+        set(value) {
+            if (field == value) return
+            field = value
             invalidate()
         }
 
@@ -58,6 +72,7 @@ class BubbleView(context: Context, private val listener: Listener) : View(contex
     private var shownLevel = 0f
     private var press = 1f
     private val glyph = ContextCompat.getDrawable(context, R.drawable.ic_begoo_mono)!!.mutate().apply { setTint(Palette.WHITE) }
+    private val stop = ContextCompat.getDrawable(context, R.drawable.ic_stop)!!.mutate().apply { setTint(Palette.WHITE) }
     private val disc = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
     private val shine = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -65,6 +80,12 @@ class BubbleView(context: Context, private val listener: Listener) : View(contex
         strokeWidth = resources.dp(1f)
     }
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Palette.CORAL }
+    private val arc = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = resources.dp(2.5f)
+        strokeCap = Paint.Cap.ROUND
+        color = Palette.WHITE
+    }
 
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private var downX = 0f
@@ -119,9 +140,15 @@ class BubbleView(context: Context, private val listener: Listener) : View(contex
             }
             drawCircle(c, c, r, disc)
             drawCircle(c, c, r - shine.strokeWidth / 2, shine)
-            val g = (r * 0.62f).toInt()
-            glyph.setBounds((c - g).toInt(), (c - g).toInt(), (c + g).toInt(), (c + g).toInt())
-            glyph.draw(this)
+            if (busy) {
+                val inset = r - arc.strokeWidth * 1.6f
+                drawArc(c - inset, c - inset, c + inset, c + inset, SystemClock.uptimeMillis() % TURN_MILLIS * 360f / TURN_MILLIS, 80f, false, arc)
+                postInvalidateOnAnimation()
+            }
+            val image = if (active) stop else glyph
+            val g = (r * if (active) 0.4f else 0.62f).toInt()
+            image.setBounds((c - g).toInt(), (c - g).toInt(), (c + g).toInt(), (c + g).toInt())
+            image.draw(this)
         }
     }
 
@@ -186,5 +213,6 @@ class BubbleView(context: Context, private val listener: Listener) : View(contex
         const val DISC_DP = 54f
         const val MARGIN_DP = 11f
         private const val HOLD_MILLIS = 380L
+        private const val TURN_MILLIS = 900L
     }
 }

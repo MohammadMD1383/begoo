@@ -16,7 +16,7 @@
 
 **`typing/`** `BegooAccessibilityService` knows which text field has the focus. On Android 13 and later it types through the input connection accessibility services get, as a keyboard would; before that it replaces the field's text. `FieldWriter` works out the smallest edit from what is there to what should be there, spaces included, and can take it back. Password fields are never read or typed into. If a field takes no text, the words go to the clipboard.
 
-**`overlay/`** The icon and the panel are plain Views, not Compose: they are up all day, and this keeps them small and quick.
+**`overlay/`** The icon, the chip beside it and the notices are plain Views, not Compose: they are up all day, and this keeps them small and quick.
 
 **`update/`** `Updater` checks two sources: the model author's page on Hugging Face, and the project's own signed release (see `RELEASING.md`). A download is checked against its SHA-256, then has to transcribe a test sentence in a third process (`:probe`) before it is used. The engine and model inside the APK always stay as a fallback.
 

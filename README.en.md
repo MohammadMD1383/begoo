@@ -10,7 +10,6 @@ Voice typing for Android in Persian and English, **completely offline**. A small
   <img src="docs/images/settings-en.png" width="24%" alt="Settings">
   <img src="docs/images/updates-en.png" width="24%" alt="Updates">
 </p>
-<p align="center"><img src="docs/images/panel-en.png" width="60%" alt="The floating panel while speaking"></p>
 
 ## What it does
 
@@ -35,11 +34,12 @@ You need Android 8 or later.
 | To | Do this |
 | --- | --- |
 | Start | Tap the floating icon |
-| Finish | Tap ✓, or stay silent for a few seconds |
+| Finish | Tap the icon again, or stay silent for a few seconds |
 | Talk only while you press | Hold the icon |
 | Move the icon | Drag it |
+| Take the text back | Tap "Undo" beside the icon, or drop the icon on ✕ while speaking |
 | Hide the icon | Drop it on ✕ |
-| Change the language | Tap "فا" or "EN" |
+| Change the language | Tap "فا" or "EN" beside the icon while speaking |
 
 ## Build from source
 

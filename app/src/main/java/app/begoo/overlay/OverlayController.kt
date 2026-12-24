@@ -10,6 +10,8 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -25,9 +27,10 @@ import app.begoo.data.Settings
 import app.begoo.dictation.DictationState
 import app.begoo.dictation.Outcome
 import app.begoo.dictation.Problem
+import app.begoo.dictation.isActive
 import kotlin.math.hypot
 
-/** The windows the app draws over other apps: the floating icon, the dictation bar, the "hide" target. */
+/** The windows the app draws over other apps: the floating icon with its chip, notices, the "hide" target. */
 class OverlayController(
     private val service: AccessibilityService,
     private val context: Context,
@@ -47,7 +50,7 @@ class OverlayController(
         fun onNoticeOver()
     }
 
-    private enum class Action { None, Undo, OpenApp }
+    private enum class Chip { Language, Undo }
 
     private val windows = service.getSystemService(WindowManager::class.java)
     private val res = context.resources
@@ -59,15 +62,27 @@ class OverlayController(
     private var bubbleWanted = false
     private var glide: ValueAnimator? = null
 
-    private val panel = PanelView(context, PanelEvents())
-    private val panelParams = params(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
-        flags = flags or LayoutParams.FLAG_KEEP_SCREEN_ON
-    }
-    private var panelShown = false
-    private var action = Action.None
-    private var noticeSince = 0L
-    private val endNotice = Runnable {
-        hidePanel()
+    private val chip = ChipView(context, ::onChip) { endNotice.run() }
+    private val chipParams = params(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+
+    /** What the chip offers, or null while it is away. */
+    private var chipKind: Chip? = null
+    private var chipText = ""
+
+    private val notice = NoticeView(context, NoticeEvents())
+    private val noticeParams = params(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+    private var noticeShown = false
+
+    private val timer = Handler(Looper.getMainLooper())
+
+    /** When dictation last began or ended, to tell a late tap from one that is meant. */
+    private var changedAt = 0L
+
+    /** Ends a notice or the offer to undo, whether time is up or it was sent away. */
+    private val endNotice: Runnable = Runnable {
+        cancelEnd()
+        hideNotice()
+        hideChip()
         listener.onNoticeOver()
     }
 
@@ -88,6 +103,14 @@ class OverlayController(
 
     private var holding = false
     private var dictating = false
+        set(value) {
+            if (field == value) return
+            field = value
+            changedAt = SystemClock.uptimeMillis()
+            bubble.active = value
+            bubble.keepScreenOn = value
+            if (bubbleShown) bubble.animate().alpha(restingAlpha()).setDuration(120).start()
+        }
 
     /** Top edge of the keyboard, or null while there is none. */
     private var keyboardTop: Int? = null
@@ -96,8 +119,9 @@ class OverlayController(
         settings = new
         bubble.scale = new.bubbleScale
         bubble.haptics = new.haptics
-        panel.haptics = new.haptics
-        if (bubbleShown && !holding) bubble.alpha = new.bubbleOpacity
+        chip.haptics = new.haptics
+        notice.haptics = new.haptics
+        if (bubbleShown) bubble.alpha = restingAlpha()
         placeBubble(animate = false)
     }
 
@@ -112,72 +136,67 @@ class OverlayController(
         if (top == keyboardTop) return
         keyboardTop = top
         placeBubble(animate = true)
-        placePanel()
+        placeNotice()
     }
 
     fun onScreenChanged() {
         placeBubble(animate = false)
-        placePanel()
+        placeNotice()
     }
 
     fun setLevel(level: Float) {
-        panel.setLevel(level)
-        if (holding) bubble.level = level
+        if (dictating) bubble.level = level
     }
 
     fun show(state: DictationState, languageLabel: String) {
+        cancelEnd()
+        dictating = state.isActive
+        bubble.busy = state is DictationState.Finishing || (state is DictationState.Listening && !state.engineReady)
         when (state) {
-            is DictationState.Idle -> {
-                dictating = false
-                hidePanel()
+            is DictationState.Idle, is DictationState.Finishing -> {
+                hideNotice()
+                hideChip()
             }
             is DictationState.Listening -> {
-                dictating = true
-                panel.showListening(state.text, state.settled, languageLabel, state.engineReady, buttons = !holding)
-                showPanel()
-            }
-            is DictationState.Finishing -> {
-                dictating = true
-                panel.showFinishing(state.text)
-                showPanel()
+                hideNotice()
+                if (holding) hideChip() else showChip(Chip.Language, languageLabel, context.getString(R.string.switch_language))
             }
             is DictationState.Done -> {
-                dictating = false
                 when (state.outcome) {
-                    Outcome.Typed -> notice(R.drawable.ic_check, Palette.TURQUOISE_LIGHT, R.string.typed, R.string.undo, Action.Undo)
-                    Outcome.Copied, Outcome.Kept -> notice(R.drawable.ic_copy, Palette.SAFFRON, R.string.copied_instead, null, Action.None)
+                    // The words are in the field for all to see; only the way back is worth a button.
+                    Outcome.Typed -> {
+                        hideNotice()
+                        val undo = context.getString(R.string.undo)
+                        showChip(Chip.Undo, undo, undo)
+                        timer.postDelayed(endNotice, LONG_NOTICE)
+                    }
+                    Outcome.Copied, Outcome.Kept -> notice(R.drawable.ic_copy, Palette.SAFFRON, R.string.copied_instead)
                 }
-                if (settings.haptics) panel.performHapticFeedback(confirmHaptic)
+                if (settings.haptics) bubble.performHapticFeedback(confirmHaptic)
             }
-            is DictationState.Failed -> {
-                dictating = false
-                when (state.problem) {
-                    Problem.NoMicrophonePermission -> notice(R.drawable.ic_mic_off, Palette.SAFFRON, R.string.problem_permission, R.string.open_app, Action.OpenApp)
-                    Problem.MicrophoneBusy -> notice(R.drawable.ic_mic_off, Palette.SAFFRON, R.string.problem_busy, null, Action.None)
-                    Problem.MicrophoneSilent -> notice(R.drawable.ic_mic_off, Palette.SAFFRON, R.string.problem_silent, null, Action.None)
-                    Problem.Engine -> notice(R.drawable.ic_alert, Palette.CORAL, R.string.problem_engine, R.string.open_app, Action.OpenApp)
-                    Problem.NothingHeard -> notice(R.drawable.ic_mic, Palette.WHITE_MUTED, R.string.problem_nothing, null, Action.None)
-                }
+            is DictationState.Failed -> when (state.problem) {
+                Problem.NoMicrophonePermission -> notice(R.drawable.ic_mic_off, Palette.SAFFRON, R.string.problem_permission, openApp = true)
+                Problem.MicrophoneBusy -> notice(R.drawable.ic_mic_off, Palette.SAFFRON, R.string.problem_busy)
+                Problem.MicrophoneSilent -> notice(R.drawable.ic_mic_off, Palette.SAFFRON, R.string.problem_silent)
+                Problem.Engine -> notice(R.drawable.ic_alert, Palette.CORAL, R.string.problem_engine, openApp = true)
+                Problem.NothingHeard -> notice(R.drawable.ic_mic, Palette.WHITE_MUTED, R.string.problem_nothing)
             }
         }
         refreshBubble()
-    }
-
-    fun message(text: Int) {
-        notice(R.drawable.ic_alert, Palette.SAFFRON, text, null, Action.None)
     }
 
     private val added = HashSet<View>()
 
     fun destroy() {
         glide?.cancel()
-        panel.removeCallbacks(endNotice)
-        listOf(bubble, panel, target).forEach { view ->
+        cancelEnd()
+        listOf(bubble, chip, notice, target).forEach { view ->
             view.animate().cancel()
             removeWindow(view)
         }
         bubbleShown = false
-        panelShown = false
+        chipKind = null
+        noticeShown = false
         targetShown = false
     }
 
@@ -215,74 +234,114 @@ class OverlayController(
     private val confirmHaptic =
         if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
 
-    // The dictation bar
+    private fun cancelEnd() = timer.removeCallbacks(endNotice)
 
-    private fun showPanel() {
-        panel.removeCallbacks(endNotice)
-        panel.finishOnRight(settings.bubbleOnRight)
-        if (panelShown) return
-        panel.reset()
-        panelShown = true
-        panel.animate().cancel()
-        placePanel()
-        if (!addWindow(panel, panelParams)) {
-            panelShown = false
+    // Notices
+
+    private fun notice(icon: Int, tint: Int, text: Int, openApp: Boolean = false) {
+        hideChip()
+        notice.show(icon, tint, context.getString(text), if (openApp) context.getString(R.string.open_app) else null)
+        showNotice()
+        timer.postDelayed(endNotice, if (openApp) LONG_NOTICE else SHORT_NOTICE)
+    }
+
+    private fun showNotice() {
+        if (noticeShown) return
+        noticeShown = true
+        notice.animate().cancel()
+        placeNotice()
+        if (!addWindow(notice, noticeParams)) {
+            noticeShown = false
             return
         }
-        panel.alpha = 0f
-        panel.scaleX = 0.94f
-        panel.scaleY = 0.94f
-        panel.translationY = res.dp(18f)
-        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(240)
+        notice.alpha = 0f
+        notice.translationY = res.dp(18f)
+        notice.animate().alpha(1f).translationY(0f).setDuration(240)
             .setInterpolator(OvershootInterpolator(1.1f)).withEndAction(null).start()
     }
 
-    private fun hidePanel() {
-        panel.removeCallbacks(endNotice)
-        if (!panelShown) return
-        panelShown = false
-        panel.animate().cancel()
-        panel.animate().alpha(0f).translationY(res.dp(12f)).setDuration(150).setInterpolator(DecelerateInterpolator())
-            .withEndAction { if (!panelShown) removeWindow(panel) }.start()
+    private fun hideNotice() {
+        if (!noticeShown) return
+        noticeShown = false
+        notice.animate().cancel()
+        notice.animate().alpha(0f).translationY(res.dp(12f)).setDuration(150).setInterpolator(DecelerateInterpolator())
+            .withEndAction { if (!noticeShown) removeWindow(notice) }.start()
     }
 
-    private fun notice(icon: Int, tint: Int, text: Int, actionLabel: Int?, kind: Action) {
-        action = kind
-        noticeSince = SystemClock.uptimeMillis()
-        showPanel()
-        panel.showNotice(icon, tint, context.getString(text), actionLabel?.let(context::getString))
-        panel.postDelayed(endNotice, if (kind == Action.None) SHORT_NOTICE else LONG_NOTICE)
-    }
-
-    private fun placePanel() {
+    private fun placeNotice() {
         val screen = screen()
-        val width = minOf(screen.x, res.dpInt(440f))
-        panelParams.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-        panelParams.width = width
-        panelParams.y = keyboardTop?.let { screen.y - it } ?: (bottomInset() + res.dpInt(20f))
-        if (panelShown) updateWindow(panel, panelParams)
+        noticeParams.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        noticeParams.width = minOf(screen.x, res.dpInt(440f))
+        noticeParams.y = keyboardTop?.let { screen.y - it } ?: (bottomInset() + res.dpInt(20f))
+        if (noticeShown) updateWindow(notice, noticeParams)
     }
 
-    private inner class PanelEvents : PanelView.Listener {
-        override fun onCancel() = listener.onCancel()
-        override fun onFinish() = listener.onFinish()
-        override fun onLanguage() = listener.onLanguage()
+    private inner class NoticeEvents : NoticeView.Listener {
         override fun onAction() {
-            // "Undo" appears where "Finish" was: a tap meant for that one must not take the text back.
-            if (SystemClock.uptimeMillis() - noticeSince < TAP_GUARD) return
-            when (action) {
-                Action.Undo -> listener.onUndo()
-                Action.OpenApp -> listener.onOpenApp()
-                Action.None -> Unit
-            }
+            listener.onOpenApp()
             endNotice.run()
+        }
+
+        override fun onDismiss() = endNotice.run()
+    }
+
+    // The chip beside the icon
+
+    private fun showChip(kind: Chip, text: String, description: String) {
+        if (kind == chipKind && text == chipText) return
+        val isNew = chipKind == null
+        chipKind = kind
+        chipText = text
+        chip.show(text, description, swipeable = kind == Chip.Undo)
+        placeChip()
+        if (!addWindow(chip, chipParams)) {
+            chipKind = null
+            return
+        }
+        chip.animate().cancel()
+        if (isNew) chip.alpha = 0f
+        chip.animate().alpha(1f).setDuration(180).withEndAction(null).start()
+    }
+
+    private fun hideChip() {
+        if (chipKind == null) return
+        chipKind = null
+        chip.animate().cancel()
+        chip.animate().alpha(0f).setDuration(120).withEndAction { if (chipKind == null) removeWindow(chip) }.start()
+    }
+
+    /** Above the icon, or below it where there is no room. */
+    @SuppressLint("RtlHardcoded") // x is counted from the left edge in every language
+    private fun placeChip() {
+        if (chipKind == null) return
+        val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        chip.measure(any, any)
+        val size = bubbleSize()
+        val x = bubbleParams.x + (size - chip.measuredWidth) / 2
+        val above = bubbleParams.y - chip.measuredHeight + (bubble.margin / 2).toInt()
+        chipParams.gravity = Gravity.TOP or Gravity.LEFT
+        chipParams.x = x.coerceIn(0, (screen().x - chip.measuredWidth).coerceAtLeast(0))
+        chipParams.y = if (above >= topInset()) above else bubbleParams.y + size - (bubble.margin / 2).toInt()
+        updateWindow(chip, chipParams)
+    }
+
+    private fun onChip() {
+        // "Undo" appears where the language was: a tap meant for that one must not take the text back.
+        if (chipKind == Chip.Undo && SystemClock.uptimeMillis() - changedAt < TAP_GUARD) return
+        when (chipKind) {
+            Chip.Language -> listener.onLanguage()
+            Chip.Undo -> {
+                listener.onUndo()
+                endNotice.run()
+            }
+            null -> Unit
         }
     }
 
     // The floating icon
 
     private fun refreshBubble() {
-        val show = if (holding) true else bubbleWanted && !dictating && !panelShown
+        val show = holding || dictating || (bubbleWanted && !noticeShown)
         if (show == bubbleShown) return
         bubbleShown = show
         bubble.animate().cancel()
@@ -295,13 +354,16 @@ class OverlayController(
             bubble.scaleX = 0.5f
             bubble.scaleY = 0.5f
             bubble.alpha = 0f
-            bubble.animate().scaleX(1f).scaleY(1f).alpha(settings.bubbleOpacity).setDuration(260)
+            bubble.animate().scaleX(1f).scaleY(1f).alpha(restingAlpha()).setDuration(260)
                 .setInterpolator(OvershootInterpolator(1.6f)).withEndAction(null).start()
         } else {
+            hideChip() // it belongs to the icon
             bubble.animate().scaleX(0.6f).scaleY(0.6f).alpha(0f).setDuration(140).setInterpolator(DecelerateInterpolator())
                 .withEndAction { if (!bubbleShown) removeWindow(bubble) }.start()
         }
     }
+
+    private fun restingAlpha() = if (holding || dictating) 1f else settings.bubbleOpacity
 
     private fun bubbleSize() = ((res.dp(BubbleView.DISC_DP) * settings.bubbleScale / 2 + bubble.margin) * 2).toInt()
 
@@ -341,34 +403,42 @@ class OverlayController(
         bubbleParams.x = x
         bubbleParams.y = y
         updateWindow(bubble, bubbleParams)
+        placeChip()
     }
 
     private inner class BubbleEvents : BubbleView.Listener {
         private var grabX = 0f
         private var grabY = 0f
 
-        override fun onTap() = listener.onStart()
+        /** The drag began while dictating: dropping the icon on the target throws that text away. */
+        private var discards = false
+
+        override fun onTap() {
+            if (!dictating) return listener.onStart()
+            // The second half of a double tap is not a wish to stop.
+            if (SystemClock.uptimeMillis() - changedAt >= DOUBLE_TAP) listener.onFinish()
+        }
 
         override fun onHoldStart() {
             holding = true
-            bubble.active = true
             bubble.alpha = 1f
-            listener.onStart()
+            if (!dictating) listener.onStart()
         }
 
         override fun onHoldEnd() {
             holding = false
-            bubble.active = false
-            bubble.level = 0f
+            bubble.alpha = restingAlpha()
             listener.onFinish()
             refreshBubble()
         }
 
         override fun onDragStart() {
             glide?.cancel()
+            discards = dictating
             bubble.alpha = 1f
             grabX = Float.NaN
             showTarget()
+            chip.visibility = View.INVISIBLE
         }
 
         override fun onDrag(rawX: Float, rawY: Float) {
@@ -391,7 +461,18 @@ class OverlayController(
         override fun onDragEnd(rawX: Float, rawY: Float) {
             val dropped = overTarget
             hideTarget()
-            bubble.alpha = settings.bubbleOpacity
+            chip.visibility = View.VISIBLE
+            bubble.alpha = restingAlpha()
+            if (dropped && discards) {
+                if (dictating) {
+                    listener.onCancel()
+                } else {
+                    listener.onUndo()
+                    endNotice.run()
+                }
+                placeBubble(animate = true)
+                return
+            }
             if (dropped) {
                 listener.onHidden()
                 return
@@ -467,6 +548,7 @@ class OverlayController(
         const val TAG = "BegooOverlay"
         const val TARGET_DP = 60f
         const val TAP_GUARD = 700L
+        const val DOUBLE_TAP = 350L
         const val SHORT_NOTICE = 2_600L
         const val LONG_NOTICE = 4_500L
     }

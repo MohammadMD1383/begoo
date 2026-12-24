@@ -30,6 +30,8 @@ Tap a text field, then the floating icon: Begoo hears the file at normal speed, 
 
 - Dictate in Telegram, WhatsApp, Chrome, a notes app and a search field: words appear as you speak, and the cursor stays after them.
 - Dictate into the middle of existing text, and over a selection. Tap **Undo**.
+- While dictating, drop the icon on the X: the text is taken back and the icon stays.
+- Dictate with no text field focused: the "Copied" notice can be swiped away or closed.
 - Tap a password field: the icon does not appear.
 - Drag the icon to the other edge, then onto the X. Turn it back on from the app or the quick settings tile.
 - Take a call or play music while dictating.

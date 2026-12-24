@@ -56,8 +56,8 @@ android {
         applicationId = "app.begoo"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
 
         buildConfigField("String", "UPDATE_REPO", "\"${updateRepository()}\"")
         buildConfigField("String", "MODEL_VERSION", "\"$modelVersion\"")

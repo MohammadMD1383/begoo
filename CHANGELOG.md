@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3
+
+- Type straight into the text field, without the panel that covered the screen while speaking. The floating icon shows that Begoo is listening; tap it again to finish
+- Switch the language, and undo, with a small button beside the icon
+- Drop the icon on ✕ while speaking to throw the text away
+- No "Typed" message any more when dictation finishes. The remaining notices can be swiped away or closed
+
 ## 1.0.2
 
 - Keep the accessibility service running in the foreground (`specialUse`) so closing Begoo from Recents does not kill or break voice typing

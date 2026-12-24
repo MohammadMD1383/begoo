@@ -12,7 +12,7 @@
     <string name="finish">Done</string>
     <string name="undo">Undo</string>
     <string name="switch_language">Switch between Persian and English</string>
-    <string name="typed">Typed</string>
+    <string name="dismiss">Dismiss</string>
     <string name="copied_instead">Copied. Paste it where you like.</string>
     <string name="open_app">Open Begoo</string>
     <string name="problem_permission">Begoo needs the microphone</string>
@@ -47,7 +47,7 @@
     <string name="step_try_title">Try it</string>
     <string name="step_try_body">Tap the box, tap the floating icon, and say something.</string>
     <string name="step_try_placeholder">Your words appear here</string>
-    <string name="step_try_tips">Hold the icon to talk while you press. Drag it to move it, or down to ✕ to hide it.</string>
+    <string name="step_try_tips">Tap the icon again when you are done, or hold it to talk while you press. Drag it to move it, or down to ✕ to hide it.</string>
     <string name="finish_setup">Finish</string>
     <string name="skip">Skip for now</string>
     <string name="home_ready_title">Ready to type</string>
