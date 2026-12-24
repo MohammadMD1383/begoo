@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">بگو</string>
     <string name="tile_label">آیکون شناور</string>
+    <string name="service_channel">تایپ صوتی</string>
+    <string name="service_notification_title">بگو فعال است</string>
+    <string name="service_notification_body">آمادهٔ تایپ در همهٔ کادرهای متنی</string>
     <string name="accessibility_summary">آیکون شناور را نشان می‌دهد و گفته‌هایتان را تایپ می‌کند</string>
     <string name="accessibility_description">بگو هر چه می‌گویید در هر کادر متنی تایپ می‌کند.\n\nاین دسترسی برای این است که بداند مکان‌نما در کدام کادر متنی است، آیکون شناور را کنار آن نشان دهد و گفته‌هایتان را همان‌جا تایپ کند. فقط متن اطراف مکان‌نما را می‌خواند تا فاصله‌گذاری کند و کلمه‌های خودش را اصلاح کند. در کادرهای رمز عبور هیچ‌وقت ظاهر نمی‌شود.\n\nصدا و متن شما روی همین گوشی می‌ماند.</string>
     <string name="bubble_description">تایپ صوتی</string>

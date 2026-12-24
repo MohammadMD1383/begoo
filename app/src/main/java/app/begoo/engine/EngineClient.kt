@@ -59,8 +59,8 @@ class EngineConnection private constructor(private val context: Context) : Servi
         bound.complete(engine)
     }
 
-    override fun onServiceDisconnected(name: ComponentName) = lost()
-    override fun onBindingDied(name: ComponentName) = lost()
+    override fun onServiceDisconnected(name: ComponentName?) = lost()
+    override fun onBindingDied(name: ComponentName?) = lost()
 
     private fun lost() {
         val error = EngineException("the engine process ended")

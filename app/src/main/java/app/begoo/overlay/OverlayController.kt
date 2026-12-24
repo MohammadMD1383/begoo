@@ -181,19 +181,35 @@ class OverlayController(
         targetShown = false
     }
 
-    private fun addWindow(view: View, params: LayoutParams) {
-        if (view in added) return
-        windows.addView(view, params)
-        added.add(view)
+    private fun addWindow(view: View, params: LayoutParams): Boolean {
+        if (view in added) return true
+        return try {
+            windows.addView(view, params)
+            added.add(view)
+            true
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "could not add overlay window", e)
+            false
+        }
     }
 
     private fun updateWindow(view: View, params: LayoutParams) {
-        if (view in added) windows.updateViewLayout(view, params)
+        if (view !in added) return
+        try {
+            windows.updateViewLayout(view, params)
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "could not update overlay window", e)
+            added.remove(view)
+        }
     }
 
     private fun removeWindow(view: View) {
         if (!added.remove(view)) return
-        windows.removeViewImmediate(view)
+        try {
+            windows.removeViewImmediate(view)
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "could not remove overlay window", e)
+        }
     }
 
     private val confirmHaptic =
@@ -209,7 +225,10 @@ class OverlayController(
         panelShown = true
         panel.animate().cancel()
         placePanel()
-        addWindow(panel, panelParams)
+        if (!addWindow(panel, panelParams)) {
+            panelShown = false
+            return
+        }
         panel.alpha = 0f
         panel.scaleX = 0.94f
         panel.scaleY = 0.94f
@@ -269,7 +288,10 @@ class OverlayController(
         bubble.animate().cancel()
         if (show) {
             placeBubble(animate = false)
-            addWindow(bubble, bubbleParams)
+            if (!addWindow(bubble, bubbleParams)) {
+                bubbleShown = false
+                return
+            }
             bubble.scaleX = 0.5f
             bubble.scaleY = 0.5f
             bubble.alpha = 0f
@@ -393,7 +415,10 @@ class OverlayController(
         targetParams.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         targetParams.y = (keyboardTop?.let { screen().y - it } ?: bottomInset()) + res.dpInt(36f)
         updateWindow(target, targetParams)
-        addWindow(target, targetParams)
+        if (!addWindow(target, targetParams)) {
+            targetShown = false
+            return
+        }
         target.scaleX = 0.4f
         target.scaleY = 0.4f
         target.alpha = 0f
@@ -439,6 +464,7 @@ class OverlayController(
     }
 
     private companion object {
+        const val TAG = "BegooOverlay"
         const val TARGET_DP = 60f
         const val TAP_GUARD = 700L
         const val SHORT_NOTICE = 2_600L

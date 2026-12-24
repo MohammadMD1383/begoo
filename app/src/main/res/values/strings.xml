@@ -2,6 +2,9 @@
 <resources>
     <string name="app_name">Begoo</string>
     <string name="tile_label">Floating icon</string>
+    <string name="service_channel">Voice typing</string>
+    <string name="service_notification_title">Begoo is active</string>
+    <string name="service_notification_body">Ready to type in any text field</string>
     <string name="accessibility_summary">Shows the floating icon and types what you say</string>
     <string name="accessibility_description">Begoo types what you say into any text field.\n\nIt uses this permission to see which text field has the cursor, show the floating icon next to it, and type the words you dictate there. It reads only the text around the cursor, to add spaces and correct its own words. It never shows up in password fields.\n\nYour voice and text stay on this phone.</string>
     <string name="bubble_description">Dictate</string>
