@@ -167,15 +167,33 @@ class OverlayController(
         notice(R.drawable.ic_alert, Palette.SAFFRON, text, null, Action.None)
     }
 
+    private val added = HashSet<View>()
+
     fun destroy() {
         glide?.cancel()
         panel.removeCallbacks(endNotice)
-        listOf(bubble to bubbleShown, panel to panelShown, target to targetShown).forEach { (view, shown) ->
-            if (shown) windows.removeViewImmediate(view)
+        listOf(bubble, panel, target).forEach { view ->
+            view.animate().cancel()
+            removeWindow(view)
         }
         bubbleShown = false
         panelShown = false
         targetShown = false
+    }
+
+    private fun addWindow(view: View, params: LayoutParams) {
+        if (view in added) return
+        windows.addView(view, params)
+        added.add(view)
+    }
+
+    private fun updateWindow(view: View, params: LayoutParams) {
+        if (view in added) windows.updateViewLayout(view, params)
+    }
+
+    private fun removeWindow(view: View) {
+        if (!added.remove(view)) return
+        windows.removeViewImmediate(view)
     }
 
     private val confirmHaptic =
@@ -189,8 +207,9 @@ class OverlayController(
         if (panelShown) return
         panel.reset()
         panelShown = true
+        panel.animate().cancel()
         placePanel()
-        windows.addView(panel, panelParams)
+        addWindow(panel, panelParams)
         panel.alpha = 0f
         panel.scaleX = 0.94f
         panel.scaleY = 0.94f
@@ -203,8 +222,9 @@ class OverlayController(
         panel.removeCallbacks(endNotice)
         if (!panelShown) return
         panelShown = false
+        panel.animate().cancel()
         panel.animate().alpha(0f).translationY(res.dp(12f)).setDuration(150).setInterpolator(DecelerateInterpolator())
-            .withEndAction { if (!panelShown && panel.isAttachedToWindow) windows.removeViewImmediate(panel) }.start()
+            .withEndAction { if (!panelShown) removeWindow(panel) }.start()
     }
 
     private fun notice(icon: Int, tint: Int, text: Int, actionLabel: Int?, kind: Action) {
@@ -221,7 +241,7 @@ class OverlayController(
         panelParams.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         panelParams.width = width
         panelParams.y = keyboardTop?.let { screen.y - it } ?: (bottomInset() + res.dpInt(20f))
-        if (panelShown && panel.isAttachedToWindow) windows.updateViewLayout(panel, panelParams)
+        if (panelShown) updateWindow(panel, panelParams)
     }
 
     private inner class PanelEvents : PanelView.Listener {
@@ -249,7 +269,7 @@ class OverlayController(
         bubble.animate().cancel()
         if (show) {
             placeBubble(animate = false)
-            if (!bubble.isAttachedToWindow) windows.addView(bubble, bubbleParams)
+            addWindow(bubble, bubbleParams)
             bubble.scaleX = 0.5f
             bubble.scaleY = 0.5f
             bubble.alpha = 0f
@@ -257,7 +277,7 @@ class OverlayController(
                 .setInterpolator(OvershootInterpolator(1.6f)).withEndAction(null).start()
         } else {
             bubble.animate().scaleX(0.6f).scaleY(0.6f).alpha(0f).setDuration(140).setInterpolator(DecelerateInterpolator())
-                .withEndAction { if (!bubbleShown && bubble.isAttachedToWindow) windows.removeViewImmediate(bubble) }.start()
+                .withEndAction { if (!bubbleShown) removeWindow(bubble) }.start()
         }
     }
 
@@ -298,7 +318,7 @@ class OverlayController(
         bubbleParams.gravity = Gravity.TOP or Gravity.LEFT
         bubbleParams.x = x
         bubbleParams.y = y
-        if (bubble.isAttachedToWindow) windows.updateViewLayout(bubble, bubbleParams)
+        updateWindow(bubble, bubbleParams)
     }
 
     private inner class BubbleEvents : BubbleView.Listener {
@@ -368,10 +388,12 @@ class OverlayController(
     private fun showTarget() {
         overTarget = false
         targetShown = true
+        target.animate().cancel()
         (target.background as GradientDrawable).setColor(Palette.INK)
         targetParams.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         targetParams.y = (keyboardTop?.let { screen().y - it } ?: bottomInset()) + res.dpInt(36f)
-        if (!target.isAttachedToWindow) windows.addView(target, targetParams)
+        updateWindow(target, targetParams)
+        addWindow(target, targetParams)
         target.scaleX = 0.4f
         target.scaleY = 0.4f
         target.alpha = 0f
@@ -380,8 +402,9 @@ class OverlayController(
 
     private fun hideTarget() {
         targetShown = false
+        target.animate().cancel()
         target.animate().scaleX(0.4f).scaleY(0.4f).alpha(0f).setDuration(140)
-            .withEndAction { if (!targetShown && target.isAttachedToWindow) windows.removeViewImmediate(target) }.start()
+            .withEndAction { if (!targetShown) removeWindow(target) }.start()
     }
 
     // Geometry

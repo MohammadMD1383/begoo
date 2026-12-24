@@ -71,6 +71,7 @@ class BegooAccessibilityService : AccessibilityService() {
 
     /** The dictation started from the floating icon, if any. */
     private var sink: FieldSink? = null
+    private var switchingLanguage: Job? = null
 
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -101,6 +102,7 @@ class BegooAccessibilityService : AccessibilityService() {
         }
         scope.launch {
             graph.dictation.state.collect { state ->
+                if (switchingLanguage?.isActive == true && state is DictationState.Idle) return@collect
                 if (sink != null) showDictation(state)
                 if (graph.dictation.state.value is DictationState.Idle) sink = null
                 refreshIcon()
@@ -302,20 +304,34 @@ class BegooAccessibilityService : AccessibilityService() {
         }
 
         override fun onFinish() = graph.dictation.stop()
-        override fun onCancel() = graph.dictation.cancel()
+        override fun onCancel() {
+            switchingLanguage?.cancel()
+            graph.dictation.cancel()
+        }
+
         override fun onUndo() {
             last?.undo()
         }
 
         override fun onLanguage() {
+            if (switchingLanguage?.isActive == true) return
             // One recognition has one language, so this begins again in the other one.
             val next = if (graph.settings.now.language == "fa") "en" else "fa"
-            graph.dictation.cancel()
-            scope.launch {
-                graph.settings.apply { it.copy(language = next) }
-                graph.settings.loaded.filterNotNull().first { it.language == next }
-                graph.dictation.state.first { it is DictationState.Idle }
-                onStart()
+            switchingLanguage = scope.launch {
+                try {
+                    graph.dictation.cancel()
+                    graph.settings.apply { it.copy(language = next) }
+                    graph.settings.loaded.filterNotNull().first { it.language == next }
+                    graph.dictation.state.first { !it.isActive }
+                    onStart()
+                } finally {
+                    switchingLanguage = null
+                    if (graph.dictation.state.value is DictationState.Idle && sink != null) {
+                        showDictation(DictationState.Idle)
+                        sink = null
+                        refreshIcon()
+                    }
+                }
             }
         }
 

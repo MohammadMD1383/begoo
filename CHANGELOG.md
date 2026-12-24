@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Fix crash when switching dictation language from the floating panel
+- Keep the floating panel steady across a language switch without flickering
+- Show the typing setup prompt if the accessibility service is stopped or malfunctioning
+
 ## 1.0.0
 
 First release.

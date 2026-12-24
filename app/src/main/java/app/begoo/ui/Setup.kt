@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.begoo.R
 import app.begoo.typing.BegooAccessibilityService
 
@@ -39,10 +40,11 @@ class Setup(val microphone: Boolean, val typing: Boolean, val askMicrophone: () 
 fun rememberSetup(): Setup {
     val context = LocalContext.current
     var microphone by remember { mutableStateOf(context.hasMicrophone()) }
-    var typing by remember { mutableStateOf(context.isTypingEnabled()) }
+    var typingEnabled by remember { mutableStateOf(context.isTypingEnabled()) }
+    val running by BegooAccessibilityService.running.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         microphone = context.hasMicrophone()
-        typing = context.isTypingEnabled()
+        typingEnabled = context.isTypingEnabled()
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         microphone = granted
@@ -50,6 +52,7 @@ fun rememberSetup(): Setup {
         val activity = context as? Activity
         if (!granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO) == false) context.openAppInfo()
     }
+    val typing = typingEnabled && running
     return remember(microphone, typing) {
         Setup(microphone, typing, { ask.launch(Manifest.permission.RECORD_AUDIO) }, context::openAccessibility, context::openAppInfo)
     }
