@@ -1,5 +1,6 @@
 # Looks for a new tinyasr or Shenava Rizeh every day. What passes the speech check is committed here
 # and published for installed apps, which pick it up at their next update check.
+# It can also be started by hand from the Actions tab.
 name: Engine and model updates
 
 on:
