@@ -13,7 +13,8 @@ import app.begoo.data.Settings
 import app.begoo.data.Shortcut
 import app.begoo.data.ThemeMode
 import app.begoo.overlay.BubbleView
-import app.begoo.overlay.PanelView
+import app.begoo.overlay.ChipView
+import app.begoo.overlay.NoticeView
 import app.begoo.ui.App
 import app.begoo.ui.BegooTheme
 import app.begoo.ui.Inner
@@ -101,36 +102,38 @@ class ScreenshotTest(private val language: String, private val theme: ThemeMode)
         (rule.activity.findViewById<android.view.ViewGroup>(android.R.id.content)).getChildAt(0).captureRoboImage("build/screenshots/$language-$name.png")
     }
 
-    private val noPanelEvents = object : PanelView.Listener {
-        override fun onCancel() = Unit
-        override fun onFinish() = Unit
-        override fun onLanguage() = Unit
+    private val noNoticeEvents = object : NoticeView.Listener {
         override fun onAction() = Unit
+        override fun onDismiss() = Unit
     }
 
-    @Test fun panelListening() = shootView("panel-listening") { context ->
-        PanelView(context, noPanelEvents).apply {
-            finishOnRight(true)
-            setLevel(0.7f)
-            showListening("همه چیز روی همون گوشی انجام میشه، حتی بدون اینترنت", 38, "فا", ready = false, buttons = true)
+    @Test fun notice() = shootView("notice") { context ->
+        NoticeView(context, noNoticeEvents).apply {
+            show(R.drawable.ic_mic_off, 0xFFFFB545.toInt(), context.getString(R.string.problem_permission), context.getString(R.string.open_app))
         }
     }
 
-    @Test fun panelTyped() = shootView("panel-typed") { context ->
-        PanelView(context, noPanelEvents).apply {
-            showNotice(R.drawable.ic_check, 0xFF5FE0D3.toInt(), context.getString(R.string.typed), context.getString(R.string.undo))
+    @Test fun chip() = shootView("chip") { context ->
+        ChipView(context, {}, {}).apply { show(context.getString(R.string.undo), "", swipeable = true) }
+    }
+
+    @Test fun bubbleListening() = shootView("bubble-listening") { context ->
+        BubbleView(context, noBubbleEvents).apply {
+            active = true
+            busy = true
+            level = 0.7f
         }
     }
 
-    @Test fun bubble() = shootView("bubble") { context ->
-        BubbleView(context, object : BubbleView.Listener {
-            override fun onTap() = Unit
-            override fun onHoldStart() = Unit
-            override fun onHoldEnd() = Unit
-            override fun onDragStart() = Unit
-            override fun onDrag(rawX: Float, rawY: Float) = Unit
-            override fun onDragEnd(rawX: Float, rawY: Float) = Unit
-        })
+    @Test fun bubble() = shootView("bubble") { context -> BubbleView(context, noBubbleEvents) }
+
+    private val noBubbleEvents = object : BubbleView.Listener {
+        override fun onTap() = Unit
+        override fun onHoldStart() = Unit
+        override fun onHoldEnd() = Unit
+        override fun onDragStart() = Unit
+        override fun onDrag(rawX: Float, rawY: Float) = Unit
+        override fun onDragEnd(rawX: Float, rawY: Float) = Unit
     }
 }
 

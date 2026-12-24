@@ -12,7 +12,7 @@
     <string name="finish">تمام</string>
     <string name="undo">برگردان</string>
     <string name="switch_language">تعویض فارسی و انگلیسی</string>
-    <string name="typed">تایپ شد</string>
+    <string name="dismiss">بستن</string>
     <string name="copied_instead">کپی شد. هر جا خواستید بچسبانید.</string>
     <string name="open_app">باز کردن بگو</string>
     <string name="problem_permission">بگو به میکروفون نیاز دارد</string>
@@ -47,7 +47,7 @@
     <string name="step_try_title">امتحانش کنید</string>
     <string name="step_try_body">روی کادر بزنید، بعد روی آیکون شناور، و چیزی بگویید.</string>
     <string name="step_try_placeholder">نوشتهٔ شما اینجا می‌آید</string>
-    <string name="step_try_tips">برای صحبت تا وقتی انگشتتان روی آیکون است، آن را نگه دارید. برای جابه‌جایی بکشیدش؛ برای پنهان‌کردن روی ✕ رهایش کنید.</string>
+    <string name="step_try_tips">حرفتان که تمام شد دوباره روی آیکون بزنید. برای صحبت تا وقتی انگشتتان روی آیکون است، آن را نگه دارید. برای جابه‌جایی بکشیدش؛ برای پنهان‌کردن روی ✕ رهایش کنید.</string>
     <string name="finish_setup">پایان</string>
     <string name="skip">فعلاً نه</string>
     <string name="home_ready_title">آمادهٔ تایپ</string>
