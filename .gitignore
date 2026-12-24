@@ -1,0 +1,19 @@
+# Builds
+build/
+.gradle/
+.kotlin/
+/engine/build/
+
+# This computer
+local.properties
+.idea/
+*.iml
+.DS_Store
+__pycache__/
+
+# Signing: never commit these
+signing.properties
+*.jks
+*.keystore
+*.p12
+*.pem

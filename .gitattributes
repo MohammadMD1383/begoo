@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.so binary
+*.tzf binary
+*.onnx binary
+*.wav binary
+*.ttf binary
+*.png binary
+/engine/tinyasr/** linguist-vendored

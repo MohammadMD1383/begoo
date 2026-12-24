@@ -1,0 +1,62 @@
+# Push a tag such as v1.0.1 to build the signed APKs and publish them. See docs/RELEASING.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+# Shares the "components" release with the updates workflow.
+concurrency:
+  group: components
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+      SIGNING_STORE_FILE: release.jks
+      SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the version and the signing key
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          version="$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
+          if [[ "$TAG" != "v$version" ]]; then
+            echo "::error::The tag is $TAG, but versionName in app/build.gradle.kts is $version."
+            exit 1
+          fi
+          if [[ -z "$KEYSTORE" ]]; then
+            echo "::error::The signing secrets are missing. docs/RELEASING.md says how to add them."
+            exit 1
+          fi
+          base64 -d <<<"$KEYSTORE" > "$SIGNING_STORE_FILE"
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Test and build
+        run: ./gradlew :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+      - name: Publish the APKs
+        run: |
+          mkdir out
+          for abi in arm64-v8a armeabi-v7a x86_64 universal; do
+            cp "app/build/outputs/apk/release/app-$abi-release.apk" "out/begoo-${TAG#v}-$abi.apk"
+          done
+          (cd out && sha256sum *.apk > SHA256SUMS.txt)
+          gh release create "$TAG" out/* --title "Begoo ${TAG#v}" --generate-notes --verify-tag
+      - name: Offer it to installed apps
+        run: python3 scripts/publish_components.py --app-release "$TAG"
+      - name: Remove the key
+        if: always()
+        run: rm -f "$SIGNING_STORE_FILE"

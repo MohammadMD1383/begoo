@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dictated text stays on the phone: only settings and the dictionary are backed up. -->
+<full-backup-content>
+    <include domain="file" path="datastore/" />
+    <include domain="file" path="dictionary.json" />
+</full-backup-content>

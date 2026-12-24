@@ -1,0 +1,60 @@
+# Looks for a new tinyasr or Shenava Rizeh every day. What passes the speech check is committed here
+# and published for installed apps, which pick it up at their next update check.
+name: Engine and model updates
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: components
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SIGNING_STORE_FILE: release.jks
+      SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+      SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+      SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Install the build tools
+        run: |
+          version="29.0.14206865"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$version" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$version" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+      - name: Look for updates
+        id: look
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          before="$(git rev-parse HEAD)"
+          result=0
+          scripts/update-components.sh || result=$?
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          [[ "$(git rev-parse HEAD)" == "$before" ]] || git push
+      - name: Publish for installed apps
+        env:
+          KEYSTORE: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z "$KEYSTORE" ]]; then
+            echo "::warning::Nothing is published, because the signing secrets are missing. docs/RELEASING.md says how to add them."
+            exit 0
+          fi
+          base64 -d <<<"$KEYSTORE" > "$SIGNING_STORE_FILE"
+          python3 scripts/publish_components.py
+          rm -f "$SIGNING_STORE_FILE"
+      - name: Report a failed part
+        if: steps.look.outputs.result != '0'
+        run: exit 1
