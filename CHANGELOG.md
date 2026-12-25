@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix the placeholder of an empty field, such as "Message" in Telegram, being typed in front of the dictation on Android 12 and older
+
 ## 1.0.3
 
 - Type straight into the text field, without the panel that covered the screen while speaking. The floating icon shows that Begoo is listening; tap it again to finish
