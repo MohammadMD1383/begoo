@@ -50,12 +50,21 @@ class NodeAccess(private val node: AccessibilityNodeInfo) : FieldAccess {
 
     private fun content(): Content? {
         if (!node.refresh()) return null
-        val text = if (node.isShowingHintText) "" else node.text?.toString().orEmpty()
+        val text = if (showsPlaceholder()) "" else node.text?.toString().orEmpty()
         val a = node.textSelectionStart
         val b = node.textSelectionEnd
         if (a < 0 || b < 0) return Content(text, text.length, text.length)
         return Content(text, minOf(a, b).coerceAtMost(text.length), maxOf(a, b).coerceAtMost(text.length))
     }
+
+    /**
+     * Telegram, among others, draws its own placeholder and reports it as the text of the empty field, without
+     * saying that it is a hint. Android gives any view that has text a selection and the action to change it,
+     * so text with neither is not really there.
+     */
+    private fun showsPlaceholder(): Boolean = node.isShowingHintText ||
+        (node.textSelectionStart < 0 && node.textSelectionEnd < 0 &&
+            AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_SELECTION !in node.actionList)
 
     override fun around(n: Int): Pair<String, String>? {
         val c = content() ?: return null
