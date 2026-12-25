@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.4
 
 - Fix the placeholder of an empty field, such as "Message" in Telegram, being typed in front of the dictation on Android 12 and older
 
