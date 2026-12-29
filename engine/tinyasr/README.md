@@ -137,7 +137,7 @@ cargo build --release --features c-api
 
 ### License
 
-tinyasr, including the model files in `models/`, is licensed under the [GNU General Public License v3.0 or later](LICENSE). If you distribute the app with this library or models, either for non-commercial or commercial use, please contribute to open source and release source code of your app.
+tinyasr, including the model files in `models/`, is licensed under the [GNU General Public License v3.0 or later](LICENSE), with an [additional permission for app stores](LICENSE-EXCEPTION.md). If you distribute the app with this library or models, either for non-commercial or commercial use, please contribute to open source and release source code of your app.
 
 Models were trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), a corpus of Creative Commons-licensed YouTube audio; see the dataset card for per-source attribution. Voice activity detection uses [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
 
