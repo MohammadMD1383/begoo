@@ -8,6 +8,7 @@ import android.os.DeadObjectException
 import android.os.IBinder
 import android.os.RemoteException
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -118,8 +119,8 @@ class EngineConnection private constructor(private val context: Context) : Servi
         bound.completeExceptionally(EngineException("the engine was stopped"))
         try {
             context.unbindService(this)
-        } catch (_: IllegalArgumentException) {
-            // was never bound
+        } catch (e: RuntimeException) {
+            Log.w("BegooEngineClient", "could not unbind engine", e)
         }
     }
 
@@ -182,7 +183,10 @@ class EngineClient(
         scope.launch {
             try {
                 connect()
-            } catch (e: EngineException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Focus starts this in the application scope. Never let a failed preload kill the service.
                 Log.w(TAG, "warm-up failed", e)
             }
             restIfUnused()
@@ -228,23 +232,24 @@ class EngineClient(
         connection?.takeIf { !it.closed && _state.value is State.Ready }?.let { return it }
         _state.value = State.Loading
         try {
+            loadWithFallback()
+        } catch (e: Exception) {
+            disconnect()
+            if (e is CancellationException) throw e
+            _state.value = State.Failed(e.message.orEmpty())
+            throw if (e is EngineException) e else EngineException("could not load engine", e)
+        }
+    }
+
+    private suspend fun loadWithFallback(): EngineConnection =
+        try {
             load()
         } catch (first: EngineException) {
             disconnect()
-            if (!components.rejectDownloaded()) {
-                _state.value = State.Failed(first.message.orEmpty())
-                throw first
-            }
+            if (!components.rejectDownloaded()) throw first
             Log.w(TAG, "downloaded engine or model failed; using the built-in ones", first)
-            try {
-                load()
-            } catch (second: EngineException) {
-                disconnect()
-                _state.value = State.Failed(second.message.orEmpty())
-                throw second
-            }
+            load()
         }
-    }
 
     private suspend fun load(): EngineConnection {
         val opened = EngineConnection.open(context, EngineService::class.java)
