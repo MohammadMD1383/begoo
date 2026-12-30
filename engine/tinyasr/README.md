@@ -1,6 +1,6 @@
 # tinyasr
 
-**tinyasr** is a lightweight speech recognition library and collection of quantized INT4 models bringing competitive, multilingual ASR accuracy at a tiny download size (~30–38 MiB per model) for 75 languages to every device — mobile, desktop, and browser (WebAssembly).
+**tinyasr** is a lightweight speech recognition library and collection of quantized INT4 Zipformer models bringing competitive, multilingual ASR accuracy at a tiny download size (~30–38 MiB per model) for 75 languages to every device — mobile, desktop, and browser (WebAssembly).
 
 **Live Web Demo**: https://dkaraush.github.io/tinyasr/web/
 
@@ -12,7 +12,7 @@
 
 ### Features
 
-- **Tiny download & memory footprint**: ~30–38 MiB gzipped models (~40–46 MB loaded in RAM, INT4 weights kept quantized in memory, streaming `.tzf` load and chunked sliding-window file transcription) covering 75 languages and script variants.
+- **Tiny download & memory footprint**: ~30–38 MiB gzipped models covering 75 languages and script variants, taking around 120 MiB in RAM.
 - **Fast on-device inference**: ~48× realtime on Samsung Galaxy Z Fold7, ~155× realtime on Apple Silicon (M5 Pro, 4 threads), ~65× realtime on single-threaded WebAssembly (M5 Pro, relaxed SIMD; ~90×+ with 4 threads in Chrome) in full-context second-pass mode (`beam=4`).
 - **Streaming + second pass**: live streaming with real-time updates for the open sentence, plus a higher-accuracy chunked full-context pass over finished recordings with constant ~2–3 MiB audio RAM.
 - **Ready-to-use output**: punctuation, capitalization, word timestamps, automatic paragraph splitting for long text (>300 chars via 700 KB `tinypar`), built-in Silero VAD, and end-of-turn detection.
@@ -137,7 +137,7 @@ cargo build --release --features c-api
 
 ### License
 
-tinyasr, including the model files in `models/`, is licensed under the [GNU General Public License v3.0 or later](LICENSE), with an [additional permission for app stores](LICENSE-EXCEPTION.md). If you distribute the app with this library or models, either for non-commercial or commercial use, please contribute to open source and release source code of your app.
+tinyasr, including the model files in `models/`, is licensed under the [Apache License 2.0](LICENSE).
 
 Models were trained primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), a corpus of Creative Commons-licensed YouTube audio; see the dataset card for per-source attribution. Voice activity detection uses [Silero VAD](https://github.com/snakers4/silero-vad) (MIT).
 
