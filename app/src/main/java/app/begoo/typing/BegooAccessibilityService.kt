@@ -99,9 +99,13 @@ class BegooAccessibilityService : AccessibilityService() {
         val activeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + errors)
         scope = activeScope
         if (Build.VERSION.SDK_INT >= 33) {
-            serviceInfo?.let { info ->
-                info.flags = info.flags or AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
-                serviceInfo = info
+            try {
+                serviceInfo?.let { info ->
+                    info.flags = info.flags or AccessibilityServiceInfo.FLAG_INPUT_METHOD_EDITOR
+                    serviceInfo = info
+                }
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "input method unavailable, using accessibility nodes", e)
             }
         }
         promoteToForeground(graph.settings.now.appLanguage)
@@ -259,6 +263,10 @@ class BegooAccessibilityService : AccessibilityService() {
         scope?.cancel()
         scope = null
         looking = null
+        lookAgain = false
+        field = null
+        dismissedIn = null
+        foreground = null
     }
 
     // Finding the text field

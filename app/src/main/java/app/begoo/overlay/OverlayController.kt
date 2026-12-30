@@ -32,9 +32,10 @@ import kotlin.math.hypot
 
 /** The windows the app draws over other apps: the floating icon with its chip, notices, the "hide" target. */
 class OverlayController(
-    private val service: AccessibilityService,
+    service: AccessibilityService,
     private val context: Context,
     private val listener: Listener,
+    private val windows: WindowManager = service.getSystemService(WindowManager::class.java),
 ) {
     interface Listener {
         fun onStart()
@@ -52,7 +53,6 @@ class OverlayController(
 
     private enum class Chip { Language, Undo }
 
-    private val windows = service.getSystemService(WindowManager::class.java)
     private val res = context.resources
     private var settings = Settings()
 
@@ -218,7 +218,8 @@ class OverlayController(
             windows.updateViewLayout(view, params)
         } catch (e: RuntimeException) {
             android.util.Log.w(TAG, "could not update overlay window", e)
-            added.remove(view)
+            removeWindow(view)
+            if (view === bubble) bubbleShown = false
         }
     }
 
@@ -342,8 +343,12 @@ class OverlayController(
 
     private fun refreshBubble() {
         val show = holding || dictating || (bubbleWanted && !noticeShown)
-        if (show == bubbleShown) return
-        bubbleShown = show
+        if (show == bubbleShown) {
+            if (!show || bubble.parent != null) return
+            // Android detached the window without a hide request. Forget its old registration.
+            removeWindow(bubble)
+        }
+        bubbleShown = false
         bubble.animate().cancel()
         if (show) {
             placeBubble(animate = false)
@@ -351,6 +356,7 @@ class OverlayController(
                 bubbleShown = false
                 return
             }
+            bubbleShown = true
             bubble.scaleX = 0.5f
             bubble.scaleY = 0.5f
             bubble.alpha = 0f
@@ -516,9 +522,14 @@ class OverlayController(
     // Geometry
 
     private fun screen(): Point {
-        if (Build.VERSION.SDK_INT >= 30) return windows.currentWindowMetrics.bounds.let { Point(it.width(), it.height()) }
-        @Suppress("DEPRECATION")
-        return Point().also { windows.defaultDisplay.getRealSize(it) }
+        return try {
+            if (Build.VERSION.SDK_INT >= 30) return windows.currentWindowMetrics.bounds.let { Point(it.width(), it.height()) }
+            @Suppress("DEPRECATION")
+            Point().also { windows.defaultDisplay.getRealSize(it) }
+        } catch (e: RuntimeException) {
+            android.util.Log.w(TAG, "display unavailable", e)
+            res.displayMetrics.let { Point(it.widthPixels, it.heightPixels) }
+        }
     }
 
     private fun bottomInset(): Int = systemBar(bottom = true)
@@ -526,9 +537,13 @@ class OverlayController(
 
     private fun systemBar(bottom: Boolean): Int {
         if (Build.VERSION.SDK_INT >= 30) {
-            val insets = windows.currentWindowMetrics.windowInsets
-                .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-            return if (bottom) insets.bottom else insets.top
+            try {
+                val insets = windows.currentWindowMetrics.windowInsets
+                    .getInsetsIgnoringVisibility(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                return if (bottom) insets.bottom else insets.top
+            } catch (e: RuntimeException) {
+                android.util.Log.w(TAG, "insets unavailable", e)
+            }
         }
         return res.dpInt(if (bottom) 48f else 24f)
     }
